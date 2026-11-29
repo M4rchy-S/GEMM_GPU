@@ -1,0 +1,319 @@
+
+% !TeX program = lualatex
+% !BIB program = biber
+
+\documentclass[
+    12pt,
+    a4paper,
+    oneside,
+    openany
+]{report}
+
+% ==================================================
+% 1. PAGE GEOMETRY
+% ==================================================
+
+\usepackage[
+    a4paper,
+    left=30mm,
+    right=20mm,
+    top=20mm,
+    bottom=20mm
+]{geometry}
+
+% ==================================================
+% 2. FONTS AND LANGUAGES
+% ==================================================
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+
+\setdefaultlanguage{english}
+
+\setotherlanguages{russian, ukrainian}
+
+% Main font
+\setmainfont{Arial}
+
+% Sans-serif font
+\setsansfont{Arial}
+
+% Monospace font
+\setmonofont{Arial}
+
+% Language-specific fonts
+\newfontfamily\cyrillicfont{Arial}
+\newfontfamily\cyrillicfontsf{Arial}
+\newfontfamily\cyrillicfonttt{Arial}
+
+% ==================================================
+% 3. PARAGRAPHS AND SPACING
+% ==================================================
+
+\usepackage{setspace}
+
+\onehalfspacing
+
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+
+% ==================================================
+% 4. MATHEMATICS
+% ==================================================
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{bm}
+
+% ==================================================
+% 5. GRAPHICS
+% ==================================================
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{caption}
+
+\graphicspath{{figures/}}
+
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    justification=centering
+}
+
+% ==================================================
+% 6. TABLES
+% ==================================================
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{array}
+
+% ==================================================
+% 7. LISTS
+% ==================================================
+
+\usepackage{enumitem}
+
+\setlist[itemize]{
+    leftmargin=1.5em,
+    itemsep=2pt
+}
+
+\setlist[enumerate]{
+    leftmargin=1.5em,
+    itemsep=2pt
+}
+
+% ==================================================
+% 8. COLORS AND LINKS
+% ==================================================
+
+\usepackage{xcolor}
+
+\definecolor{linkblue}{RGB}{25,70,130}
+
+\usepackage[
+    unicode=true,
+    colorlinks=true,
+    linkcolor=linkblue,
+    citecolor=linkblue,
+    urlcolor=linkblue,
+    bookmarksopen=true,
+    bookmarksnumbered=true
+]{hyperref}
+
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+% ==================================================
+% 9. BIBLIOGRAPHY (BIBLATEX + BIBER)
+% ==================================================
+
+\usepackage[
+    backend=biber,
+    style=numeric,
+    sorting=none,
+    giveninits=true,
+    maxbibnames=99,
+    maxcitenames=2,
+    autolang=other,
+    language=auto,
+    doi=true,
+    isbn=true,
+    url=true,
+    eprint=true
+]{biblatex}
+
+\addbibresource{references.bib}
+
+% ==================================================
+% 10. HEADERS AND FOOTERS
+% ==================================================
+
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+
+\fancyhead[L]{\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% ==================================================
+% 11. CHAPTER AND SECTION FORMATTING
+% ==================================================
+
+\usepackage{titlesec}
+
+\titleformat{\chapter}
+    {\normalfont\huge\bfseries}
+    {\thechapter.}
+    {1em}
+    {}
+
+\titleformat{\section}
+    {\normalfont\Large\bfseries}
+    {\thesection}
+    {1em}
+    {}
+
+% ==================================================
+% 12. DOCUMENT INFORMATION
+% ==================================================
+
+\title{
+    My Scientific Research
+}
+
+\author{
+    Author Name
+}
+
+\date{\today}
+
+% ==================================================
+% 13. DOCUMENT
+% ==================================================
+
+\begin{document}
+
+% Title page
+\maketitle
+
+% Table of contents
+\tableofcontents
+
+%\clearpage
+
+% ==================================================
+% MAIN CONTENT
+% ==================================================
+
+\chapter{Introduction}
+
+This is an example of an English paragraph.
+
+\section{Research objectives}
+
+The objective of this research is to investigate
+the proposed mathematical model.
+
+% Russian text
+\begin{russian}
+\section{Пример на русском языке}
+
+Это пример текста на русском языке.
+Здесь корректно отображается кириллица.
+\end{russian}
+
+% Ukrainian text
+\begin{ukrainian}
+\section{Приклад українською мовою}
+
+Це приклад тексту українською мовою.
+Підтримується українська кирилиця.
+\end{ukrainian}
+
+% ==================================================
+% MATHEMATICAL EXAMPLE
+% ==================================================
+
+\chapter{Theoretical Background}
+
+An example of a mathematical equation:
+
+\begin{equation}
+    E = mc^2
+    \label{eq:einstein}
+\end{equation}
+
+Equation~\cref{eq:einstein} describes
+the mass-energy equivalence.
+
+% ==================================================
+% FIGURES
+% ==================================================
+
+\chapter{Experimental Results}
+
+
+Figure~\cref{fig:diagram} illustrates
+the experimental setup.
+
+% ==================================================
+% TABLES
+% ==================================================
+
+\begin{table}[htbp]
+    \centering
+
+    \caption{Example of experimental data}
+    \label{tab:results}
+
+    \begin{tabular}{lcc}
+        \toprule
+        Parameter & Value & Unit \\
+        \midrule
+        Temperature & 25 & $^\circ$C \\
+        Pressure & 101 & kPa \\
+        Density & 1.2 & kg/m$^3$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ==================================================
+% CITATIONS
+% ==================================================
+
+According to previous research
+\cite{knuth1984}.
+
+Multiple references can be cited together
+\cite{knuth1984,lamport1994}.
+
+% ==================================================
+% CONCLUSION
+% ==================================================
+
+\chapter{Conclusion}
+
+This document demonstrates the main features
+of the LuaLaTeX template.
+
+% ==================================================
+% BIBLIOGRAPHY
+% ==================================================
+
+\printbibliography[
+    heading=bibintoc,
+    title={References}
+]
+
+\end{document}
