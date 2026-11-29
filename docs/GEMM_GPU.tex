@@ -210,7 +210,7 @@
 % Table of contents
 \tableofcontents
 
-%\clearpage
+\clearpage
 
 % ==================================================
 % MAIN CONTENT
@@ -224,25 +224,315 @@
 
 %-------------------------------------------------------------
 \chapter{Theoretical Foundations}
+В данном разделе рассмотрим теореию современных CUDA GPU, как они устроены, используются свои вычислителные силы и свою внутренню память.
 
-\secrion{GPU architecture}
+
+\section{GPU architecture}
+
+% GPU vs CPU
+% GPU architecture overview
+% Streaming Multiprocessors
+% CUDA cores and hardware resources
+
+GPU - графическое вычислительное устройство предназначенное для обработки сложной графики в програмных приложениях заточёных под рендеринг объектов. Основная концепция это эффективность вычислений преобразований через паралельные матричные вычесления, что помогает снять важную нагрузку на центральный процессор.
+
+Графические процессоры компании Nvidia обладают своими вычислительными CUDA ядрами, которые позволяют программировать паралельноую логику самостоятельно под свои нужды. Данная техология активо поддерживается и работает в сложных программных продуктах.
+
+CUDA ядра позволяют вручную программировать логику операций для графического процессора который изначально создавался строго для задач рендера графики, но нашёл применения в сложным программах и инструментах работы с графикой, моделированием вычислением, работы с нейросетями и так далее.
+
+Центральный процессер имеет несколько ядер, но они выполняют сложную арифметическую и логическую работу, где паралельность не всегда явна и оптимальна. Один из способов достичь паралельности на процессерах это инструкции процессора SIMD (Signle Instruction Multiple Data) над векторами данных. Так же есть свои библиотеки управления вычислениями как OpenMP.
+
+Графический процессор архитектурно устроен из множества ядер которые работают паралельно, обладет своими кешами памяти, общей памяти между вычислительными ядрами, способами программирования этих самых ядер. За счёт такой архитектуры графическое процессоры намного мощнее и быстрее над большими африметическими операциями как, например, умножение матриц.
+
+Графические процессры на логическом уровние состоят из сетки Grid которые объеденины общей памяти между Streaming Multiprocessors. на \ref{fig:sm1} можна увидеть массив SM каждый из которых обладают свои вычислительными CUDA ядрами и памятью.
+
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.80\textwidth]{SM1.png}
+	\caption{Architecture of a CUDA-capable GPU}
+	\label{fig:sm1}
+\end{figure}
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.65\textwidth]{ThreadEx2.png}
+	\caption{Grid of Thread Blocks}
+	\label{fig:threadex1}
+\end{figure}
+
+
+
 \section{Thread Hiearchy}
-\section{Memory Hiearchy }
+
+% Threads, blocks and grids
+% Warps
+% SIMT execution
+% Block scheduling
+% Control divergence
+
+
+Разделение потоков и управление иммет иеархическую структуру, когда заключается в разделение логики управление, памяти, удобства вычислений. Когда приложение запускает ядро, оно запускает миллион потоков (threads), которые организиются в блоки потоков (thread block), которые паралельно присваюится одним Streaming Multiprocessors. Множество потоков управления организованы в сетку (Grid).
+
+Поскольку количество потоковых мультипроцессоров (SM) ограничено, как и число блоков, которые могут быть одновременно назначены каждому SM, существует предел общего количества блоков, способных выполняться на устройстве CUDA одновременно. В большинстве сеток (grids) содержится гораздо больше блоков, чем позволяет этот предел. Чтобы гарантировать выполнение всех блоков в сетке, среда выполнения ведет список блоков, ожидающих запуска, и назначает новые блоки на SM по мере завершения работы тех, что выполнялись ранее.
+Распределение потоков по SM осуществляется на уровне блоков, что гарантирует одновременное планирование всех потоков одного блока на одном и том же SM. Благодаря этому потоки внутри одного блока могут взаимодействовать друг с другом такими способами, которые недоступны для потоков из разных блоков. 
+К числу таких возможностей относится барьерная синхронизация, а также доступ к общей памяти, расположенные непосредственно на SM.
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.80\textwidth]{threadBlock.png}
+	\caption{Thread block assignment to SMs}
+	\label{fig:thblock}
+\end{figure}
+
+Внутри блока потоков потоки организованы в группы по 32 единицы, называемые «варпами» (warps). Варп выполняет код ядра в соответствии с парадигмой SIMT (Single Instruction Multiple Threads). В рамках SIMT все потоки в варпе выполняют один и тот же код ядра, однако каждый поток может следовать по собственному пути выполнения и иметь ветвистую структуру. Иными словами, хотя все потоки программы исполняют один и тот же код, они не обязательно должны придерживаться одного и того же пути выполнения.
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.50\textwidth]{Div1.png}
+	\caption{Examle of a wapr diverging at if-else statement.}
+	\label{fig:div1}
+\end{figure}
+
+
+Мультипроцессор (SM) спроектирован таким образом, чтобы выполнять все потоки в составе «варпа» (warp) в соответствии с моделью SIMT. Это означает, что в любой момент времени для всех потоков в варпе выбирается и выполняется одна и та же инструкция. Потоки, входящие в один варп, назначаются в один и тот же вычислительный блок; этот блок выбирает инструкцию для данного варпа и одновременно выполняет её для всех потоков, входящих в его состав. При этом потоки применяют одну и ту же инструкцию к разным частям данных.
+
+Преимущество архитектуры SIMT заключается в том, что затраты на управляющие аппаратные компоненты — например, блок выборки и распределения инструкций — распределяются между множеством исполнительных блоков. Такой подход позволяет выделить меньшую часть аппаратных ресурсов на управление, направив большую их долю на повышение арифметической производительности. 
+
+
+\section{Memory Hiearchy}
+
+% Registers
+% Shared memory
+% L1 and L2 cache
+% Global memory
+% SRAM and DRAM
+% GDDR and HBM
+
+Память внутри CUDA тоже обладает своей иеархией. 
+
+Самый быстрый и важный тип памяти SRAM (статическая оперативная память). Этот тип памяти размещается внутри ядра графического процессора (GPU) и включает в себя регистры, кэш-память первого уровня (L1) и второго уровня (L2). В регистрах хранятся только текущие значения ядра памяти, кэш-память первого уровня внутри SM, этой типой памятью Shared Memory можно вручную задавать свои данные для кеширования и обработки.
+За пределом SMs находятся кеши второго уровня, хранят часто используемые данные которые не помещаются в память SM-ов.
+
+Также важную роль играет DRAM (Dynamic RAM), которая играет основную память видеокарты, которая выполняет функции VRAM, хранит большие объемы данных моделей, текстур. Обладает больший количеством памяти в отличии от SRAM и использует память типа GDDR.
+
+Последней и не всегда встречающийся тип памяти HBM (High Bandwidth Memory) — высокопроизводительная видеопамять (VRAM). Применяется в высокопроизводительных графических процессорах (GPU), предназначенных для задач искусственного интеллекта и глубокого обучения.  Использует вертикальную компоновку чипов памяти, что позволяет снизить задержки и увеличить пропускную способность. Работает значительно быстрее, чем GDDR, однако отличается высокой стоимостью и используется в специализированных графических процессорах.
+\begin{figure}
+	\centering
+	\includegraphics[width=0.50\textwidth]{Mem3.png}
+	\caption{Memory types and their locations}
+\end{figure}
+
 \section{Performance Concepts}
+% Memory bandwidth
+% Arithmetic intensity
+% Occupancy
+% Latency hiding
+% Performance bottlenecks
+% Compute-bound vs memory-bound
+% Memory coalescing
+
+One of the most important factors of CUDA kernel performance is accessing data
+in the global memory, the limited bandwidth of which can become the bottleneck.
+CUDA applications extensively exploit data parallelism. Naturally, CUDA appli-
+cations tend to process a massive amount of data from the global memory within
+a short period of time, In Chapter 5, Memory Architecture and Data Locality, we
+studied tiling techniques that leverage the shared memory to reduce the total
+amount of data that must be accessed from the global memory by a collection of
+threads in each thread block. In this chapter we will further discuss memory coa-
+lescing techniques for moving data between global memory and shared memories
+or registers in an efficient manner. Memory coalescing techniques are often used
+in conjunction with tiling techniques to allow CUDA devices to reach their per-
+formance potential by efficiently utilizing the global memory bandwidth
+
+The data transfer bandwidth of a bus is defined by its width and clock frequency.
+Modern double data rate (DDR) busses perform two data transfers per clock cycle: one
+at the rising edge and one at the falling edge of each clock cycle. For example, a 64-bit
+DDR bus with a clock frequency of 1 GHz has a bandwidth of 8B 2 1 GHz=16GB/s.
+This seems to be a large number but is often too small for modern CPUs and GPUs. A
+modern CPU might require a memory bandwidth of at least 32 GB/s, whereas a modern
+GPU might require 256 GB/s. For this example the CPU would require 2 channels, and
+the GPU would require 16 channels.
+
+The resource that limits the performance of a computation is often referred to as a
+performance bottleneck. Optimizations typically use more of one resource to
+reduce the burden on another resource. If the optimization that is applied does not
+target the bottleneck resource, there may be no benefit from the optimization.
+Worse yet, the optimization attempt may even hurt performance.
+For example, shared memory tiling increases the use of shared memory to
+reduce the pressure on the global memory bandwidth. This optimization is great
+when the bottleneck resource is the global memory bandwidth and the data being
+loaded is reused. However, if, for example, the performance is limited by occu-
+pancy and occupancy is constrained by the use of too much shared memory
+already, then applying shared memory tiling is likely to make things worse.
+To understand what resource is limiting the performance of a computation,
+GPU computing platforms typically provide various profiling tools. We refer
+readers to the CUDA documentation for more information on how to use profiling
+tools to identify the performance bottlenecks of their computations (NVIDIA,
+Profiler). Performance bottlenecks may be hardware-specific, meaning that the
+same computation may encounter different bottlenecks on different devices. For
+this reason the process of identifying performance bottlenecks and applying per-
+formance optimizations requires a good understanding of the GPU architecture
+and the architectural differences across different GPU devices.
+
+The occupancy of a multiprocessor (SM) is defined to be the ratio of the number of
+warps co-scheduled on a multiprocessor and the GPU’s limit, maxW arpsP erSM , on the
+number of warps that may be co-scheduled on a multiprocessor
+
+$ occupancy = numberofwaprscoscheduledperSM / maxWarpsPerSM $
+
 
 
 \chapter{GEMM on CUDA-based GPU}
+
 \section{GEMM theory}
+% Definition and mathematical notation
+% Matrix dimensions
+% Computational complexity
+% Arithmetic intensity of GEMM
+
+GEMMs (General Matrix Multiplications) are a fundamental building block for many operations in neural networks, for example fully-connected layers, recurrent layers such as RNNs, LSTMs or GRUs, and convolutional layers. In this guide, we describe GEMM performance fundamentals common to understanding the performance of such layers.
+
+GEMM is defined as the operation  $ C=\alpha AB+\beta C $, with A and B as matrix inputs, α and β as scalar inputs, and C as a pre-existing matrix which is overwritten by the output. A plain matrix product AB is a GEMM with α equal to one and β equal to zero. For example, in the forward pass of a fully-connected layer, the weight matrix would be argument A, incoming activations would be argument B, and α and β would typically be 1 and 0, respectively. β can be 1 in some cases, for example, if we’re combining the addition of a skip-connection with a linear operation. 
+
+Following the convention of various linear algebra libraries (such as BLAS), we will say that matrix A is an M x K matrix, meaning that it has M rows and K columns. Similarly, B and C will be assumed to be K x N and M x N matrices, respectively. 
+
+To estimate if a particular matrix multiply is math or memory limited, we compare its arithmetic intensity to the ops:byte ratio of the GPU, as described in Understanding Performance. Assuming an NVIDIA® V100 GPU and Tensor Core operations on FP16 inputs with FP32 accumulation, the FLOPS:B ratio is 138.9 if data is loaded from the GPU’s memory. 
+
+$ Arithmetic Intensity = number of FLOPS / number of byte access = (2 * (M*N*K)) / ( 2 * (M * K + N * K + M * N) ) $
+
+
+
 \section{Naive Matrix multiplication}
+% Thread-to-output mapping
+% Direct computation
+% Memory access pattern
+% Limitations
+
+ In a naive GPU GEMM kernel,
+one thread computes one element of the result matrix C by iterating over the
+K dimension [4]. This approach is simple but can suffer from non-coalesced
+memory accesses, meaning threads in the same warp access scattered mem-
+ory addresses. For example, if each thread uses its thread ID to index matrix
+elements without regard to memory layout, threads in a warp might load el-
+ements that are far apart in memory. This causes multiple memory transac-
+tions per warp and underutilizes bandwidth [4]. As a result, the naive ker-
+nel becomes memory-bound. Ensuring coalesced memory access is a crucial
+thread/warp-level optimization: threads in a warp should access contiguous
+memory addresses so that the hardware can service them with as few transac-
+tions as possible. A simple fix is to adjust indexing so that the fastest-varying
+thread index corresponds to the fastest-varying data dimension (e.g. have con-
+secutive threads access consecutive elements in a row for row-major data) [4].
+Coalescing dramatically improves global memory throughput. In fact, after
+adjusting for coalescing, each 128-byte memory transaction can be fully uti-
+lized by a half-warp (16 threads) reading adjacent 32-bit values [5]. Fully
+coalesced reads/writes mean the warp is making optimal use of the available
+memory bandwidth.
+
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.75\textwidth]{Matrix1.png}
+	\caption{CUDA-capable GPU}
+\end{figure}
+
 \section{Tiled GEMM and Data Reuse}
+% Tile decomposition
+% Global memory to shared memory
+% Cooperative loading
+% Reuse of A and B tiles
+% Accumulation of output
+
+ Instead of each thread independently read-
+ing the same A or B values from global memory, block-level tiling leverages
+the on-chip shared memory as a staging area. In each iteration (each Ktile
+segment), threads cooperatively load a tile of matrix A and a tile of matrix B
+from global memory into shared memory (each thread typically loads a few
+elements). Once in shared memory, these tiles can be reused by all threads
+in the block multiple times (each element of A will be used Ntile times and
+each element of B used Mtile times in that block) without re-reading from
+global memory. This drastically reduces global memory traffic. Figure 2.1
+illustrates this tiled GEMM approach: each block (CTA) computes one output
+tile (green) by multiplying a tile from A (blue) and a tile from B (yellow). The
+input tiles, Asub and Bsub, are loaded into shared memory and then used for the
+matrix multiply update of the block’s output tile Csub. After processing one
+Ktile, the block will load the next pair of A and B sub-tiles for the next seg-
+ment of the K dimension, accumulating results in registers or shared memory.
+By iterating in this manner, global memory access is limited to bringing in
+each required element of A and B once (or a few times) per block, rather than
+every time it’s used in a multiplication. This yields large savings: for instance,
+using a 128 × 128 output tile with Ktile = 16, each element of A or B loaded
+can be reused 16 times in the multiply loop, effectively cutting global memory
+reads by that factor.
+Shared memory is much faster than global memory (on the order of tens of cy-
+cles vs. hundreds), but it’s a limited resource (tens of KB per block) and must
+be used carefully. Blocks choose tile sizes that fit in shared memory. 
+
+is often done through padding to avoid bank conflicts, which is when sepa-
+rate threads try to access the same bank (memory segment) simultaneously.
+As an example, one optimized kernel had each block of size 16 × 8 threads
+load a 16 × 32 tile of A into shared memory, storing it in a 32 × 17 array
+(transposed with padding) to avoid bank conflicts [5]. Each half-warp loaded
+32 contiguous elements (128 bytes) from A – a fully coalesced transaction –
+and the padding ensured that subsequent shared memory accesses by column
+were conflict-free [5]. Similar techniques are applied for B. After \_\_sync-
+threads() synchronizes, the block’s threads multiply the A and B sub-tiles
+(now in shared memory) to accumulate a portion of their output tile. Because
+the multiply-adds use data from shared memory, the only latency is the shared
+memory access (typically < 100 cycles, often hidden by instruction pipelin-
+ing) instead of a few hundred cycles if coming from global memory [7]. The
+benefit is clear: one study showed that, with proper tiling, the total number of
+global memory transactions for matrices of size n × n went from O(n3) in a
+naive approach down to O( n3
+T ileSize ) with near 100\% utilization per transaction
+[5]. In that case, each half-warp’s loads for A and B were fully utilized (no
+wasted bandwidth) and writes to C were also coalesced, making the kernel
+much closer to compute-bound than memory-bound.
+
+Recall that in Chapter 4, Compute Architecture and Scheduling, we discussed
+the importance of maximizing the occupancy of threads on SMs to be able to
+tolerate long latency operations. The memory usage of a kernel plays an impor-
+tant role in occupancy tuning. While CUDA registers and shared memory can
+be extremely effective at reducing the number of accesses to global memory,
+one must be careful to stay within the SM’s capacity of these memories. Each
+CUDA device offers limited resources, which limits the number threads that can
+simultaneously reside in the SM for a given application. In general, the more
+resources each thread requires, the fewer the number of threads that can reside
+in each SM.
+We saw in Chapter 4, Compute Architecture and Scheduling, how register
+usage can be a limiting factor for occupancy. Shared memory usage can also limit
+the number of threads that can be assigned to each SM. For example, the A100
+GPU can be configured to have up to 164 KB of shared memory per SM and sup-
+ports a maximum of 2048 threads per SM. Thus for all 2048 thread slots to be
+used, a thread block should not use more than an average of (164 KB)/(2048
+threads)=82 B/thread. In the tiled matrix multiplication example, every block has
+TILE\_WIDTH2 threads, and uses TILE\_WIDTH2 4B of shared memory for Mds and
+TILE\_WIDTH2 4B of shared memory for Nds. Thus the thread block uses an aver-
+age of (TILE \_WIDTH2 4B + TILE\_WIDTH2 4B)/(TILE\_WIDTH2 threads)=8 B/thread of
+shared memory. Therefore the tiled matrix multiplication kernel’s occupancy is
+not limited by the shared memory.
+However, consider a kernel that has thread blocks that use 32 KB of shared
+memory, each of which has 256 threads. In this case, the kernel uses an average
+of (32 KB)/(256 threads)=132 B/thread of shared memory. With such shared
+memory usage, the kernel cannot achieve full occupancy. Each SM can host a
+maximum of only (164 KB)/(132 B/thread)=1272 threads. Therefore the maxi-
+mum achievable occupancy of this kernel will be (1272 assigned threads)/(2048
+maximum threads)=62\%
+
+\begin{figure}
+	\centering
+	\includegraphics[width=0.75\textwidth]{Matrix2.png}
+	\caption{CUDA-capable GPU}
+\end{figure}
+
 
 \section{Advanced GEMM Optimization techniques}
 \subsection{Block-Level Tiling and Shared Memory}
 \subsection{Grid-Level Parallelization Strategies}
 
 \section{GEMM Implementations on CUDA}
-\seubsection{cuBLAS}
-\seubsection{CUTLASS}
+\subsection{cuBLAS}
+\subsection{CUTLASS}
 
 
 
