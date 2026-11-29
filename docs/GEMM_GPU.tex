@@ -218,94 +218,56 @@
 
 \chapter{Introduction}
 
-This is an example of an English paragraph.
-
-\section{Research objectives}
-
-The objective of this research is to investigate
-the proposed mathematical model.
-
-% Russian text
-\begin{russian}
-\section{Пример на русском языке}
-
-Это пример текста на русском языке.
-Здесь корректно отображается кириллица.
-\end{russian}
-
-% Ukrainian text
-\begin{ukrainian}
-\section{Приклад українською мовою}
-
-Це приклад тексту українською мовою.
-Підтримується українська кирилиця.
-\end{ukrainian}
-
-% ==================================================
-% MATHEMATICAL EXAMPLE
-% ==================================================
-
-\chapter{Theoretical Background}
-
-An example of a mathematical equation:
-
-\begin{equation}
-    E = mc^2
-    \label{eq:einstein}
-\end{equation}
-
-Equation~\cref{eq:einstein} describes
-the mass-energy equivalence.
-
-% ==================================================
-% FIGURES
-% ==================================================
-
-\chapter{Experimental Results}
+\section{Research Problem}
+\section{Research Question}
 
 
-Figure~\cref{fig:diagram} illustrates
-the experimental setup.
+%-------------------------------------------------------------
+\chapter{Theoretical Foundations}
 
-% ==================================================
-% TABLES
-% ==================================================
+\secrion{GPU architecture}
+\section{Thread Hiearchy}
+\section{Memory Hiearchy }
+\section{Performance Concepts}
 
-\begin{table}[htbp]
-    \centering
 
-    \caption{Example of experimental data}
-    \label{tab:results}
+\chapter{GEMM on CUDA-based GPU}
+\section{GEMM theory}
+\section{Naive Matrix multiplication}
+\section{Tiled GEMM and Data Reuse}
 
-    \begin{tabular}{lcc}
-        \toprule
-        Parameter & Value & Unit \\
-        \midrule
-        Temperature & 25 & $^\circ$C \\
-        Pressure & 101 & kPa \\
-        Density & 1.2 & kg/m$^3$ \\
-        \bottomrule
-    \end{tabular}
-\end{table}
+\section{Advanced GEMM Optimization techniques}
+\subsection{Block-Level Tiling and Shared Memory}
+\subsection{Grid-Level Parallelization Strategies}
 
-% ==================================================
-% CITATIONS
-% ==================================================
+\section{GEMM Implementations on CUDA}
+\seubsection{cuBLAS}
+\seubsection{CUTLASS}
 
-According to previous research
-\cite{knuth1984}.
 
-Multiple references can be cited together
-\cite{knuth1984,lamport1994}.
 
-% ==================================================
-% CONCLUSION
-% ==================================================
+%-------------------------------------------------------------
+\chapter{Methods}
+\section{Benchmark Setup}
+\section{Performance Metrics}
 
+% --------------------------------------------------------------
+\chapter{Results}
+\section{Thread-Level Baseline}
+\section{Block-Level Shared Memory}
+\section{cuBLAS Method}
+\section{Performance comparison}
+
+% --------------------------------------------------------------
+\chapter{Discussion}
+\section{Importance of Block-Level tiling}
+\section{Shared memory coalescing}
+\section{Performance Trade-offs and Limitations}
+
+% --------------------------------------------------------------
 \chapter{Conclusion}
 
-This document demonstrates the main features
-of the LuaLaTeX template.
+
 
 % ==================================================
 % BIBLIOGRAPHY
