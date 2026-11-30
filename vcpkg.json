@@ -1,0 +1,9 @@
+{
+  "name": "cuda-benchmarks",
+  "version-string": "1.0.0",
+  "dependencies": [
+    "benchmark",
+    "fmt",
+    "gtest"
+  ]
+}
