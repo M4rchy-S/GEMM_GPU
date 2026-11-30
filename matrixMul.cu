@@ -1,10 +1,10 @@
-
 #include <cuda_runtime.h>
 
 #include <iostream>
 #include <vector>
 #include <cmath>
 #include <iomanip>
+#include <cublas_v2.h>
 
 #define TILE_SIZE 16
 #define REPEATS 5
@@ -30,7 +30,7 @@ __global__ void matmul_thread(
     const float* B,
     float* C,
     int n
-) {
+    ) {
     int row = blockIdx.y * blockDim.y + threadIdx.y;
     int col = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -55,7 +55,7 @@ __global__ void matmul_shared(
     const float* B,
     float* C,
     int n
-) {
+    ) {
     __shared__ float tile_A[TILE_SIZE][TILE_SIZE];
     __shared__ float tile_B[TILE_SIZE][TILE_SIZE];
 
@@ -92,7 +92,7 @@ __global__ void matmul_shared(
         // Вычисление частичного произведения
         for (int k = 0; k < TILE_SIZE; ++k) {
             sum += tile_A[threadIdx.y][k] *
-                   tile_B[k][threadIdx.x];
+                tile_B[k][threadIdx.x];
         }
 
         __syncthreads();
@@ -101,6 +101,29 @@ __global__ void matmul_shared(
     if (row < n && col < n) {
         C[row * n + col] = sum;
     }
+}
+
+cublasStatus_t matmul_cublas(
+    cublasHandle_t handle,
+    const float* A,
+    const float* B,
+    float* C,
+    int n
+    ) {
+    const float alpha = 1.0f;
+    const float beta = 0.0f;
+
+    return cublasSgemm(
+        handle,
+        CUBLAS_OP_N,
+        CUBLAS_OP_N,
+        n, n, n,
+        &alpha,
+        B, n, // Обрати внимание: сначала B
+        A, n, // затем A
+        &beta,
+        C, n
+        );
 }
 
 
@@ -113,7 +136,7 @@ void matmul_cpu(
     const std::vector<float>& B,
     std::vector<float>& C,
     int n
-) {
+    ) {
     for (int row = 0; row < n; ++row) {
         for (int col = 0; col < n; ++col) {
 
@@ -136,7 +159,7 @@ void matmul_cpu(
 bool check_results(
     const std::vector<float>& reference,
     const std::vector<float>& result
-) {
+    ) {
     for (size_t i = 0; i < reference.size(); ++i) {
         float diff = std::fabs(reference[i] - result[i]);
 
@@ -161,7 +184,14 @@ int main() {
 
     std::cout << "Matrix Multiplication Benchmark\n";
     std::cout << "Tile size: "
-              << TILE_SIZE << "x" << TILE_SIZE << "\n\n";
+        << TILE_SIZE << "x" << TILE_SIZE << "\n\n";
+
+    cublasHandle_t cublas_handle;
+
+    if (cublasCreate(&cublas_handle) != CUBLAS_STATUS_SUCCESS) {
+        std::cerr << "cuBLAS initialization failed\n";
+        return 1;
+    }
 
     for (int n : sizes) {
 
@@ -202,7 +232,7 @@ int main() {
         dim3 blocks(
             (n + TILE_SIZE - 1) / TILE_SIZE,
             (n + TILE_SIZE - 1) / TILE_SIZE
-        );
+            );
 
         cudaEvent_t start, stop;
 
@@ -272,6 +302,48 @@ int main() {
         bool shared_correct = check_results(h_reference, h_C);
 
         // ----------------------------------------------------
+        // Kernel 3: cuBLAS
+        // ----------------------------------------------------
+
+        // Warm-up
+        if (matmul_cublas(cublas_handle, d_A, d_B, d_C, n)
+            != CUBLAS_STATUS_SUCCESS) {
+            std::cerr << "cuBLAS GEMM failed\n";
+            return 1;
+        }
+
+        CUDA_CHECK(cudaDeviceSynchronize());
+
+        // Benchmark
+        CUDA_CHECK(cudaEventRecord(start));
+
+        for (int i = 0; i < REPEATS; ++i) {
+            if (matmul_cublas(cublas_handle, d_A, d_B, d_C, n)
+                != CUBLAS_STATUS_SUCCESS) {
+                std::cerr << "cuBLAS GEMM failed\n";
+                return 1;
+            }
+        }
+
+        CUDA_CHECK(cudaEventRecord(stop));
+        CUDA_CHECK(cudaEventSynchronize(stop));
+
+        float time_cublas = 0.0f;
+
+        CUDA_CHECK(cudaEventElapsedTime(
+            &time_cublas, start, stop
+        ));
+
+        time_cublas /= REPEATS;
+
+        // Проверка результата
+        CUDA_CHECK(cudaMemcpy(
+            h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
+        ));
+
+        bool cublas_correct = check_results(h_reference, h_C);
+
+        // ----------------------------------------------------
         // Results
         // ----------------------------------------------------
 
@@ -283,8 +355,16 @@ int main() {
         std::cout << "  Average time: " << time_shared << " ms\n";
         std::cout << "  Correct: " << (shared_correct ? "YES" : "NO") << "\n";
 
-        std::cout << "Speedup: "
-                  << time_thread / time_shared << "x\n";
+        std::cout << "matmul_cublas:\n";
+        std::cout << "  Average time: " << time_cublas << " ms\n";
+        std::cout << "  Correct: "
+            << (cublas_correct ? "YES" : "NO") << "\n";
+
+        std::cout << "Speedup vs thread: "
+            << time_thread / time_cublas << "x\n";
+
+        std::cout << "Speedup vs shared: "
+            << time_shared / time_cublas << "x\n";
 
         // Освобождение ресурсов
         CUDA_CHECK(cudaEventDestroy(start));
@@ -296,6 +376,8 @@ int main() {
 
         std::cout << std::endl;
     }
+
+    cublasDestroy(cublas_handle);
 
     return 0;
 }

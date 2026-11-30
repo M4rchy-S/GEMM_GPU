@@ -24,5 +24,10 @@ target_compile_options(matrixMul PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-l
 
 target_compile_features(matrixMul PRIVATE cxx_std_17 cuda_std_17)
 
+target_link_libraries(matrixMul
+        PRIVATE
+        CUDA::cublas
+)
+
 include(InstallSamples)
 setup_samples_install()
