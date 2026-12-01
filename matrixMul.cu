@@ -26,23 +26,23 @@
 // ============================================================
 
 __global__ void matmul_thread(
-    const float* A,
-    const float* B,
-    float* C,
-    int n
-    ) {
-    int row = blockIdx.y * blockDim.y + threadIdx.y;
-    int col = blockIdx.x * blockDim.x + threadIdx.x;
+		const float *A,
+		const float *B,
+		float *C,
+		int n
+		) {
+	int row = blockIdx.y * blockDim.y + threadIdx.y;
+	int col = blockIdx.x * blockDim.x + threadIdx.x;
 
-    if (row < n && col < n) {
-        float sum = 0.0f;
+	if (row < n && col < n) {
+		float sum = 0.0f;
 
-        for (int k = 0; k < n; ++k) {
-            sum += A[row * n + k] * B[k * n + col];
-        }
+		for (int k = 0; k < n; ++k) {
+			sum += A[row * n + k] * B[k * n + col];
+		}
 
-        C[row * n + col] = sum;
-    }
+		C[row * n + col] = sum;
+	}
 }
 
 
@@ -51,79 +51,78 @@ __global__ void matmul_thread(
 // ============================================================
 
 __global__ void matmul_shared(
-    const float* A,
-    const float* B,
-    float* C,
-    int n
-    ) {
-    __shared__ float tile_A[TILE_SIZE][TILE_SIZE];
-    __shared__ float tile_B[TILE_SIZE][TILE_SIZE];
+		const float *A,
+		const float *B,
+		float *C,
+		int n
+		) {
+	__shared__ float tile_A[TILE_SIZE][TILE_SIZE];
+	__shared__ float tile_B[TILE_SIZE][TILE_SIZE];
 
-    int row = blockIdx.y * TILE_SIZE + threadIdx.y;
-    int col = blockIdx.x * TILE_SIZE + threadIdx.x;
+	int row = blockIdx.y * TILE_SIZE + threadIdx.y;
+	int col = blockIdx.x * TILE_SIZE + threadIdx.x;
 
-    float sum = 0.0f;
+	float sum = 0.0f;
 
-    int num_tiles = (n + TILE_SIZE - 1) / TILE_SIZE;
+	int num_tiles = (n + TILE_SIZE - 1) / TILE_SIZE;
 
-    for (int tile = 0; tile < num_tiles; ++tile) {
+	for (int tile = 0; tile < num_tiles; ++tile) {
+		int a_col = tile * TILE_SIZE + threadIdx.x;
+		int b_row = tile * TILE_SIZE + threadIdx.y;
 
-        int a_col = tile * TILE_SIZE + threadIdx.x;
-        int b_row = tile * TILE_SIZE + threadIdx.y;
+		// Загрузка данных из A
+		if (row < n && a_col < n) {
+			tile_A[threadIdx.y][threadIdx.x] =
+					A[row * n + a_col];
+		} else {
+			tile_A[threadIdx.y][threadIdx.x] = 0.0f;
+		}
 
-        // Загрузка данных из A
-        if (row < n && a_col < n) {
-            tile_A[threadIdx.y][threadIdx.x] =
-                A[row * n + a_col];
-        } else {
-            tile_A[threadIdx.y][threadIdx.x] = 0.0f;
-        }
+		// Загрузка данных из B
+		if (b_row < n && col < n) {
+			tile_B[threadIdx.y][threadIdx.x] =
+					B[b_row * n + col];
+		} else {
+			tile_B[threadIdx.y][threadIdx.x] = 0.0f;
+		}
 
-        // Загрузка данных из B
-        if (b_row < n && col < n) {
-            tile_B[threadIdx.y][threadIdx.x] =
-                B[b_row * n + col];
-        } else {
-            tile_B[threadIdx.y][threadIdx.x] = 0.0f;
-        }
+		__syncthreads();
 
-        __syncthreads();
+		// Вычисление частичного произведения
+		for (int k = 0; k < TILE_SIZE; ++k) {
+			sum += tile_A[threadIdx.y][k] *
+					tile_B[k][threadIdx.x];
+		}
 
-        // Вычисление частичного произведения
-        for (int k = 0; k < TILE_SIZE; ++k) {
-            sum += tile_A[threadIdx.y][k] *
-                tile_B[k][threadIdx.x];
-        }
+		__syncthreads();
+	}
 
-        __syncthreads();
-    }
-
-    if (row < n && col < n) {
-        C[row * n + col] = sum;
-    }
+	if (row < n && col < n) {
+		C[row * n + col] = sum;
+	}
 }
 
 cublasStatus_t matmul_cublas(
-    cublasHandle_t handle,
-    const float* A,
-    const float* B,
-    float* C,
-    int n
-    ) {
-    const float alpha = 1.0f;
-    const float beta = 0.0f;
+		cublasHandle_t handle,
+		const float *A,
+		const float *B,
+		float *C,
+		int n
+		) {
+	const float alpha = 1.0f;
+	const float beta = 0.0f;
 
-    return cublasSgemm(
-        handle,
-        CUBLAS_OP_N,
-        CUBLAS_OP_N,
-        n, n, n,
-        &alpha,
-        B, n, // Обрати внимание: сначала B
-        A, n, // затем A
-        &beta,
-        C, n
-        );
+	return cublasSgemm(
+			handle,
+			CUBLAS_OP_N,
+			CUBLAS_OP_N,
+			n, n, n,
+			&alpha,
+			B, n, // Обрати внимание: сначала B
+			A, n, // затем A
+			&beta,
+			C, n
+			);
 }
 
 
@@ -132,23 +131,22 @@ cublasStatus_t matmul_cublas(
 // ============================================================
 
 void matmul_cpu(
-    const std::vector<float>& A,
-    const std::vector<float>& B,
-    std::vector<float>& C,
-    int n
-    ) {
-    for (int row = 0; row < n; ++row) {
-        for (int col = 0; col < n; ++col) {
+		const std::vector<float> &A,
+		const std::vector<float> &B,
+		std::vector<float> &C,
+		int n
+		) {
+	for (int row = 0; row < n; ++row) {
+		for (int col = 0; col < n; ++col) {
+			float sum = 0.0f;
 
-            float sum = 0.0f;
+			for (int k = 0; k < n; ++k) {
+				sum += A[row * n + k] * B[k * n + col];
+			}
 
-            for (int k = 0; k < n; ++k) {
-                sum += A[row * n + k] * B[k * n + col];
-            }
-
-            C[row * n + col] = sum;
-        }
-    }
+			C[row * n + col] = sum;
+		}
+	}
 }
 
 
@@ -157,18 +155,18 @@ void matmul_cpu(
 // ============================================================
 
 bool check_results(
-    const std::vector<float>& reference,
-    const std::vector<float>& result
-    ) {
-    for (size_t i = 0; i < reference.size(); ++i) {
-        float diff = std::fabs(reference[i] - result[i]);
+		const std::vector<float> &reference,
+		const std::vector<float> &result
+		) {
+	for (size_t i = 0; i < reference.size(); ++i) {
+		float diff = std::fabs(reference[i] - result[i]);
 
-        if (diff > 1e-2f) {
-            return false;
-        }
-    }
+		if (diff > 1e-2f) {
+			return false;
+		}
+	}
 
-    return true;
+	return true;
 }
 
 
@@ -177,207 +175,205 @@ bool check_results(
 // ============================================================
 
 int main() {
+	const int sizes[] = { 512, 1024, 2048 };
 
-    const int sizes[] = {512, 1024, 2048};
+	std::cout << std::fixed << std::setprecision(4);
 
-    std::cout << std::fixed << std::setprecision(4);
+	std::cout << "Matrix Multiplication Benchmark\n";
+	std::cout << "Tile size: "
+			<< TILE_SIZE << "x" << TILE_SIZE << "\n\n";
 
-    std::cout << "Matrix Multiplication Benchmark\n";
-    std::cout << "Tile size: "
-        << TILE_SIZE << "x" << TILE_SIZE << "\n\n";
+	cublasHandle_t cublas_handle;
 
-    cublasHandle_t cublas_handle;
+	if (cublasCreate(&cublas_handle) != CUBLAS_STATUS_SUCCESS) {
+		std::cerr << "cuBLAS initialization failed\n";
+		return 1;
+	}
 
-    if (cublasCreate(&cublas_handle) != CUBLAS_STATUS_SUCCESS) {
-        std::cerr << "cuBLAS initialization failed\n";
-        return 1;
-    }
+	for (int n : sizes) {
+		std::cout << "====================================\n";
+		std::cout << "Matrix size: " << n << "x" << n << "\n";
 
-    for (int n : sizes) {
+		size_t bytes = static_cast<size_t>(n) * n * sizeof(float);
 
-        std::cout << "====================================\n";
-        std::cout << "Matrix size: " << n << "x" << n << "\n";
+		std::vector<float> h_A(n * n);
+		std::vector<float> h_B(n * n);
+		std::vector<float> h_C(n * n);
+		std::vector<float> h_reference(n * n);
 
-        size_t bytes = static_cast<size_t>(n) * n * sizeof(float);
+		// Инициализация матриц
+		for (int i = 0; i < n * n; ++i) {
+			h_A[i] = 1.0f / (i % 100 + 1);
+			h_B[i] = 1.0f / (i % 100 + 1);
+		}
 
-        std::vector<float> h_A(n * n);
-        std::vector<float> h_B(n * n);
-        std::vector<float> h_C(n * n);
-        std::vector<float> h_reference(n * n);
+		// CPU reference
+		matmul_cpu(h_A, h_B, h_reference, n);
 
-        // Инициализация матриц
-        for (int i = 0; i < n * n; ++i) {
-            h_A[i] = 1.0f / (i % 100 + 1);
-            h_B[i] = 1.0f / (i % 100 + 1);
-        }
+		float *d_A, *d_B, *d_C;
 
-        // CPU reference
-        matmul_cpu(h_A, h_B, h_reference, n);
+		CUDA_CHECK(cudaMalloc(&d_A, bytes));
+		CUDA_CHECK(cudaMalloc(&d_B, bytes));
+		CUDA_CHECK(cudaMalloc(&d_C, bytes));
 
-        float *d_A, *d_B, *d_C;
+		CUDA_CHECK(cudaMemcpy(
+			d_A, h_A.data(), bytes, cudaMemcpyHostToDevice
+		));
 
-        CUDA_CHECK(cudaMalloc(&d_A, bytes));
-        CUDA_CHECK(cudaMalloc(&d_B, bytes));
-        CUDA_CHECK(cudaMalloc(&d_C, bytes));
+		CUDA_CHECK(cudaMemcpy(
+			d_B, h_B.data(), bytes, cudaMemcpyHostToDevice
+		));
 
-        CUDA_CHECK(cudaMemcpy(
-            d_A, h_A.data(), bytes, cudaMemcpyHostToDevice
-        ));
+		dim3 threads(TILE_SIZE, TILE_SIZE);
+		dim3 blocks(
+				(n + TILE_SIZE - 1) / TILE_SIZE,
+				(n + TILE_SIZE - 1) / TILE_SIZE
+				);
 
-        CUDA_CHECK(cudaMemcpy(
-            d_B, h_B.data(), bytes, cudaMemcpyHostToDevice
-        ));
+		cudaEvent_t start, stop;
 
-        dim3 threads(TILE_SIZE, TILE_SIZE);
-        dim3 blocks(
-            (n + TILE_SIZE - 1) / TILE_SIZE,
-            (n + TILE_SIZE - 1) / TILE_SIZE
-            );
+		CUDA_CHECK(cudaEventCreate(&start));
+		CUDA_CHECK(cudaEventCreate(&stop));
 
-        cudaEvent_t start, stop;
+		// ----------------------------------------------------
+		// Kernel 1: matmul_thread
+		// ----------------------------------------------------
 
-        CUDA_CHECK(cudaEventCreate(&start));
-        CUDA_CHECK(cudaEventCreate(&stop));
+		matmul_thread<<<blocks, threads>>>(d_A, d_B, d_C, n);
+		CUDA_CHECK(cudaGetLastError());
+		CUDA_CHECK(cudaDeviceSynchronize());
 
-        // ----------------------------------------------------
-        // Kernel 1: matmul_thread
-        // ----------------------------------------------------
+		CUDA_CHECK(cudaEventRecord(start));
 
-        matmul_thread<<<blocks, threads>>>(d_A, d_B, d_C, n);
-        CUDA_CHECK(cudaGetLastError());
-        CUDA_CHECK(cudaDeviceSynchronize());
+		for (int i = 0; i < REPEATS; ++i) {
+			matmul_thread<<<blocks, threads>>>(d_A, d_B, d_C, n);
+		}
 
-        CUDA_CHECK(cudaEventRecord(start));
+		CUDA_CHECK(cudaEventRecord(stop));
+		CUDA_CHECK(cudaEventSynchronize(stop));
 
-        for (int i = 0; i < REPEATS; ++i) {
-            matmul_thread<<<blocks, threads>>>(d_A, d_B, d_C, n);
-        }
+		float time_thread = 0.0f;
 
-        CUDA_CHECK(cudaEventRecord(stop));
-        CUDA_CHECK(cudaEventSynchronize(stop));
+		CUDA_CHECK(cudaEventElapsedTime(
+			&time_thread, start, stop
+		));
 
-        float time_thread = 0.0f;
+		time_thread /= REPEATS;
 
-        CUDA_CHECK(cudaEventElapsedTime(
-            &time_thread, start, stop
-        ));
+		CUDA_CHECK(cudaMemcpy(
+			h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
+		));
 
-        time_thread /= REPEATS;
+		bool thread_correct = check_results(h_reference, h_C);
 
-        CUDA_CHECK(cudaMemcpy(
-            h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
-        ));
+		// ----------------------------------------------------
+		// Kernel 2: matmul_shared
+		// ----------------------------------------------------
 
-        bool thread_correct = check_results(h_reference, h_C);
+		matmul_shared<<<blocks, threads>>>(d_A, d_B, d_C, n);
+		CUDA_CHECK(cudaGetLastError());
+		CUDA_CHECK(cudaDeviceSynchronize());
 
-        // ----------------------------------------------------
-        // Kernel 2: matmul_shared
-        // ----------------------------------------------------
+		CUDA_CHECK(cudaEventRecord(start));
 
-        matmul_shared<<<blocks, threads>>>(d_A, d_B, d_C, n);
-        CUDA_CHECK(cudaGetLastError());
-        CUDA_CHECK(cudaDeviceSynchronize());
+		for (int i = 0; i < REPEATS; ++i) {
+			matmul_shared<<<blocks, threads>>>(d_A, d_B, d_C, n);
+		}
 
-        CUDA_CHECK(cudaEventRecord(start));
+		CUDA_CHECK(cudaEventRecord(stop));
+		CUDA_CHECK(cudaEventSynchronize(stop));
 
-        for (int i = 0; i < REPEATS; ++i) {
-            matmul_shared<<<blocks, threads>>>(d_A, d_B, d_C, n);
-        }
+		float time_shared = 0.0f;
 
-        CUDA_CHECK(cudaEventRecord(stop));
-        CUDA_CHECK(cudaEventSynchronize(stop));
+		CUDA_CHECK(cudaEventElapsedTime(
+			&time_shared, start, stop
+		));
 
-        float time_shared = 0.0f;
+		time_shared /= REPEATS;
 
-        CUDA_CHECK(cudaEventElapsedTime(
-            &time_shared, start, stop
-        ));
+		CUDA_CHECK(cudaMemcpy(
+			h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
+		));
 
-        time_shared /= REPEATS;
+		bool shared_correct = check_results(h_reference, h_C);
 
-        CUDA_CHECK(cudaMemcpy(
-            h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
-        ));
+		// ----------------------------------------------------
+		// Kernel 3: cuBLAS
+		// ----------------------------------------------------
 
-        bool shared_correct = check_results(h_reference, h_C);
+		// Warm-up
+		if (matmul_cublas(cublas_handle, d_A, d_B, d_C, n)
+			!= CUBLAS_STATUS_SUCCESS) {
+			std::cerr << "cuBLAS GEMM failed\n";
+			return 1;
+		}
 
-        // ----------------------------------------------------
-        // Kernel 3: cuBLAS
-        // ----------------------------------------------------
+		CUDA_CHECK(cudaDeviceSynchronize());
 
-        // Warm-up
-        if (matmul_cublas(cublas_handle, d_A, d_B, d_C, n)
-            != CUBLAS_STATUS_SUCCESS) {
-            std::cerr << "cuBLAS GEMM failed\n";
-            return 1;
-        }
+		// Benchmark
+		CUDA_CHECK(cudaEventRecord(start));
 
-        CUDA_CHECK(cudaDeviceSynchronize());
+		for (int i = 0; i < REPEATS; ++i) {
+			if (matmul_cublas(cublas_handle, d_A, d_B, d_C, n)
+				!= CUBLAS_STATUS_SUCCESS) {
+				std::cerr << "cuBLAS GEMM failed\n";
+				return 1;
+			}
+		}
 
-        // Benchmark
-        CUDA_CHECK(cudaEventRecord(start));
+		CUDA_CHECK(cudaEventRecord(stop));
+		CUDA_CHECK(cudaEventSynchronize(stop));
 
-        for (int i = 0; i < REPEATS; ++i) {
-            if (matmul_cublas(cublas_handle, d_A, d_B, d_C, n)
-                != CUBLAS_STATUS_SUCCESS) {
-                std::cerr << "cuBLAS GEMM failed\n";
-                return 1;
-            }
-        }
+		float time_cublas = 0.0f;
 
-        CUDA_CHECK(cudaEventRecord(stop));
-        CUDA_CHECK(cudaEventSynchronize(stop));
+		CUDA_CHECK(cudaEventElapsedTime(
+			&time_cublas, start, stop
+		));
 
-        float time_cublas = 0.0f;
+		time_cublas /= REPEATS;
 
-        CUDA_CHECK(cudaEventElapsedTime(
-            &time_cublas, start, stop
-        ));
+		// Проверка результата
+		CUDA_CHECK(cudaMemcpy(
+			h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
+		));
 
-        time_cublas /= REPEATS;
+		bool cublas_correct = check_results(h_reference, h_C);
 
-        // Проверка результата
-        CUDA_CHECK(cudaMemcpy(
-            h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
-        ));
+		// ----------------------------------------------------
+		// Results
+		// ----------------------------------------------------
 
-        bool cublas_correct = check_results(h_reference, h_C);
+		std::cout << "matmul_thread:\n";
+		std::cout << "  Average time: " << time_thread << " ms\n";
+		std::cout << "  Correct: " << (thread_correct ? "YES" : "NO") << "\n";
 
-        // ----------------------------------------------------
-        // Results
-        // ----------------------------------------------------
+		std::cout << "matmul_shared:\n";
+		std::cout << "  Average time: " << time_shared << " ms\n";
+		std::cout << "  Correct: " << (shared_correct ? "YES" : "NO") << "\n";
 
-        std::cout << "matmul_thread:\n";
-        std::cout << "  Average time: " << time_thread << " ms\n";
-        std::cout << "  Correct: " << (thread_correct ? "YES" : "NO") << "\n";
+		std::cout << "matmul_cublas:\n";
+		std::cout << "  Average time: " << time_cublas << " ms\n";
+		std::cout << "  Correct: "
+				<< (cublas_correct ? "YES" : "NO") << "\n";
 
-        std::cout << "matmul_shared:\n";
-        std::cout << "  Average time: " << time_shared << " ms\n";
-        std::cout << "  Correct: " << (shared_correct ? "YES" : "NO") << "\n";
+		std::cout << "Speedup vs thread: "
+				<< time_thread / time_cublas << "x\n";
 
-        std::cout << "matmul_cublas:\n";
-        std::cout << "  Average time: " << time_cublas << " ms\n";
-        std::cout << "  Correct: "
-            << (cublas_correct ? "YES" : "NO") << "\n";
+		std::cout << "Speedup vs shared: "
+				<< time_shared / time_cublas << "x\n";
 
-        std::cout << "Speedup vs thread: "
-            << time_thread / time_cublas << "x\n";
+		// Освобождение ресурсов
+		CUDA_CHECK(cudaEventDestroy(start));
+		CUDA_CHECK(cudaEventDestroy(stop));
 
-        std::cout << "Speedup vs shared: "
-            << time_shared / time_cublas << "x\n";
+		CUDA_CHECK(cudaFree(d_A));
+		CUDA_CHECK(cudaFree(d_B));
+		CUDA_CHECK(cudaFree(d_C));
 
-        // Освобождение ресурсов
-        CUDA_CHECK(cudaEventDestroy(start));
-        CUDA_CHECK(cudaEventDestroy(stop));
+		std::cout << std::endl;
+	}
 
-        CUDA_CHECK(cudaFree(d_A));
-        CUDA_CHECK(cudaFree(d_B));
-        CUDA_CHECK(cudaFree(d_C));
+	cublasDestroy(cublas_handle);
 
-        std::cout << std::endl;
-    }
-
-    cublasDestroy(cublas_handle);
-
-    return 0;
+	return 0;
 }
