@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <cuda_runtime.h>
 
 #include <iostream>
@@ -7,9 +8,8 @@
 #include <cublas_v2.h>
 
 #define TILE_SIZE 16
-#define REPEATS 5
+#define REPEATS 20
 
-// Проверка ошибок CUDA
 #define CUDA_CHECK(call)                                      \
     do {                                                      \
         cudaError_t err = call;                               \
@@ -54,7 +54,7 @@ __global__ void matmul_shared(
 		const float *A,
 		const float *B,
 		float *C,
-		int n
+		const int n
 		) {
 	__shared__ float tile_A[TILE_SIZE][TILE_SIZE];
 	__shared__ float tile_B[TILE_SIZE][TILE_SIZE];
@@ -70,7 +70,6 @@ __global__ void matmul_shared(
 		int a_col = tile * TILE_SIZE + threadIdx.x;
 		int b_row = tile * TILE_SIZE + threadIdx.y;
 
-		// Загрузка данных из A
 		if (row < n && a_col < n) {
 			tile_A[threadIdx.y][threadIdx.x] =
 					A[row * n + a_col];
@@ -78,7 +77,6 @@ __global__ void matmul_shared(
 			tile_A[threadIdx.y][threadIdx.x] = 0.0f;
 		}
 
-		// Загрузка данных из B
 		if (b_row < n && col < n) {
 			tile_B[threadIdx.y][threadIdx.x] =
 					B[b_row * n + col];
@@ -88,7 +86,6 @@ __global__ void matmul_shared(
 
 		__syncthreads();
 
-		// Вычисление частичного произведения
 		for (int k = 0; k < TILE_SIZE; ++k) {
 			sum += tile_A[threadIdx.y][k] *
 					tile_B[k][threadIdx.x];
@@ -107,7 +104,7 @@ cublasStatus_t matmul_cublas(
 		const float *A,
 		const float *B,
 		float *C,
-		int n
+		const int n
 		) {
 	const float alpha = 1.0f;
 	const float beta = 0.0f;
@@ -118,8 +115,8 @@ cublasStatus_t matmul_cublas(
 			CUBLAS_OP_N,
 			n, n, n,
 			&alpha,
-			B, n, // Обрати внимание: сначала B
-			A, n, // затем A
+			B, n,
+			A, n,
 			&beta,
 			C, n
 			);
@@ -134,7 +131,7 @@ void matmul_cpu(
 		const std::vector<float> &A,
 		const std::vector<float> &B,
 		std::vector<float> &C,
-		int n
+		const int n
 		) {
 	for (int row = 0; row < n; ++row) {
 		for (int col = 0; col < n; ++col) {
@@ -175,13 +172,12 @@ bool check_results(
 // ============================================================
 
 int main() {
-	const int sizes[] = { 512, 1024, 2048 };
+	const int sizes[] = { 256, 512, 1024, 2048 };
 
 	std::cout << std::fixed << std::setprecision(4);
 
 	std::cout << "Matrix Multiplication Benchmark\n";
-	std::cout << "Tile size: "
-			<< TILE_SIZE << "x" << TILE_SIZE << "\n\n";
+	std::cout << "Tile size: " << TILE_SIZE << "x" << TILE_SIZE << "\n\n";
 
 	cublasHandle_t cublas_handle;
 
@@ -190,18 +186,17 @@ int main() {
 		return 1;
 	}
 
-	for (int n : sizes) {
+	for (const int n : sizes) {
 		std::cout << "====================================\n";
 		std::cout << "Matrix size: " << n << "x" << n << "\n";
 
-		size_t bytes = static_cast<size_t>(n) * n * sizeof(float);
+		const size_t bytes = static_cast<size_t>(n) * n * sizeof(float);
 
 		std::vector<float> h_A(n * n);
 		std::vector<float> h_B(n * n);
 		std::vector<float> h_C(n * n);
 		std::vector<float> h_reference(n * n);
 
-		// Инициализация матриц
 		for (int i = 0; i < n * n; ++i) {
 			h_A[i] = 1.0f / (i % 100 + 1);
 			h_B[i] = 1.0f / (i % 100 + 1);
@@ -264,7 +259,7 @@ int main() {
 			h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
 		));
 
-		bool thread_correct = check_results(h_reference, h_C);
+		assert(check_results(h_reference, h_C));
 
 		// ----------------------------------------------------
 		// Kernel 2: matmul_shared
@@ -295,7 +290,7 @@ int main() {
 			h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
 		));
 
-		bool shared_correct = check_results(h_reference, h_C);
+		assert(check_results(h_reference, h_C));
 
 		// ----------------------------------------------------
 		// Kernel 3: cuBLAS
@@ -310,7 +305,6 @@ int main() {
 
 		CUDA_CHECK(cudaDeviceSynchronize());
 
-		// Benchmark
 		CUDA_CHECK(cudaEventRecord(start));
 
 		for (int i = 0; i < REPEATS; ++i) {
@@ -332,12 +326,11 @@ int main() {
 
 		time_cublas /= REPEATS;
 
-		// Проверка результата
 		CUDA_CHECK(cudaMemcpy(
 			h_C.data(), d_C, bytes, cudaMemcpyDeviceToHost
 		));
 
-		bool cublas_correct = check_results(h_reference, h_C);
+		assert(check_results(h_reference, h_C));
 
 		// ----------------------------------------------------
 		// Results
@@ -345,24 +338,17 @@ int main() {
 
 		std::cout << "matmul_thread:\n";
 		std::cout << "  Average time: " << time_thread << " ms\n";
-		std::cout << "  Correct: " << (thread_correct ? "YES" : "NO") << "\n";
 
 		std::cout << "matmul_shared:\n";
 		std::cout << "  Average time: " << time_shared << " ms\n";
-		std::cout << "  Correct: " << (shared_correct ? "YES" : "NO") << "\n";
 
 		std::cout << "matmul_cublas:\n";
 		std::cout << "  Average time: " << time_cublas << " ms\n";
-		std::cout << "  Correct: "
-				<< (cublas_correct ? "YES" : "NO") << "\n";
 
-		std::cout << "Speedup vs thread: "
-				<< time_thread / time_cublas << "x\n";
+		std::cout << "Speedup vs thread: " << time_thread / time_cublas << "x\n";
 
-		std::cout << "Speedup vs shared: "
-				<< time_shared / time_cublas << "x\n";
+		std::cout << "Speedup vs shared: " << time_shared / time_cublas << "x\n";
 
-		// Освобождение ресурсов
 		CUDA_CHECK(cudaEventDestroy(start));
 		CUDA_CHECK(cudaEventDestroy(stop));
 

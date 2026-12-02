@@ -1,12 +1,72 @@
-# matrixMul - Matrix Multiplication (CUDA Runtime API Version)
+# GEMM Benchmark on CUDA
 
 ## Description
 
-This sample implements matrix multiplication. It has been written for clarity of exposition to illustrate various CUDA programming principles, not with the goal of providing the most performant generic kernel for matrix multiplication.  To illustrate GPU performance for matrix multiply, this sample also shows how to use the CUDA 4.0+ interface for cuBLAS to demonstrate high-performance matrix multiplication.
+This is repository was created for research and course paper about General Matrix Multiplication on GPU using CUDA kernels and libraries by Nvidia.
 
-## Key Concepts
+Tests built in Benchmark:
+1. Naive thread approach
+2. Block level with Shared Memory
+3. cuBLAS method for GEMM
 
-CUDA Runtime API, Linear Algebra
+## Parameters tuning
+
+Parameters that can be changed in source code:
+1. TILE_SIZE - tile size block on Tile[size][size]
+2. REPEATS - repeats for each test
+3. sizes[] - large matrix sizes for Floating point evaluation results in Matrix[size][size] format
+
+## Running project (Windows)
+
+### Prerequirements
+1. NVidia GPU with CUDA kernels
+2. [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads)
+2. Visual Studio 2019 version 16.5 or later
+3. CMake (version 3.20 or later)
+
+### Compiling in terminal 
+1. Go to downloaded repository and create a build directory:
+
+```sh
+mkdir build && cd build
+```
+
+2. Configure the project CMake
+
+```sh
+cmake .. -DCMAKE_CUDA_ARCHITECTURES=[arch]
+```
+
+Replace [arch] with your GPU's SM version (e.g. 90 for sm_90)
+
+
+3. To build project in terminal
+```sh
+cmake --build . --config Release
+```
+
+
+### Build with IDE (Visual Studio)
+1. Go to downloaded repository and create a build directory:
+
+```sh
+mkdir build && cd build
+```
+
+2. Configure the project CMake
+
+```sh
+cmake .. -DCMAKE_CUDA_ARCHITECTURES=[arch]
+```
+
+3. Open solution with Visual Studio
+
+### Build with IDE (Clion)
+1. Go to downloaded repository and edit CMake configuration file with your architecture
+
+2. Open Clion and build cmake
+3. Run and debug project
+
 
 ## Supported SM Architectures
 
@@ -14,19 +74,18 @@ CUDA Runtime API, Linear Algebra
 
 ## Supported OSes
 
-Linux, Windows, QNX (QNX Safety cross-build with CUDA Safe toolkit)
+Windows
 
 ## Supported CPU Architecture
 
-x86_64, armv7l, aarch64
+x86_64
 
 ## CUDA APIs involved
 
 ### [CUDA Runtime API](http://docs.nvidia.com/cuda/cuda-runtime-api/index.html)
 cudaStreamCreateWithFlags, cudaProfilerStop, cudaMalloc, cudaFree, cudaMallocHost, cudaProfilerStart, cudaEventSynchronize, cudaEventRecord, cudaFreeHost, cudaStreamSynchronize, cudaEventDestroy, cudaEventElapsedTime, cudaMemcpyAsync, cudaEventCreate
 
-## Prerequisites
-
-Download and install the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) for your corresponding platform.
 
 ## References (for more details)
+
+[CUDA code Samples](https://github.com/NVIDIA/cuda-samples)

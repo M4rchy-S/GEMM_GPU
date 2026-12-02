@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 
-set(CMAKE_CUDA_ARCHITECTURES 75)
+# Change for your GPU's SM architecture
+#set(CMAKE_CUDA_ARCHITECTURES 75)
+
 set(CMAKE_CUDA_STANDARD 17)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
@@ -18,7 +20,7 @@ find_package(CUDAToolkit REQUIRED)
 
 include_directories(include)
 
-add_executable(matrixMul matrixMul.cu)
+add_executable(matrixMul src/matrixMul.cu)
 
 target_compile_options(matrixMul PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>)
 
