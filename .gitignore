@@ -1,3 +1,5 @@
 .vs
 .idea
-.build
+build
+build/*
+docs/.ipynb_checkpoints/

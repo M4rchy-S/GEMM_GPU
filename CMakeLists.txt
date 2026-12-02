@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 # Change for your GPU's SM architecture
-#set(CMAKE_CUDA_ARCHITECTURES 75)
+set(CMAKE_CUDA_ARCHITECTURES 75)
 
 set(CMAKE_CUDA_STANDARD 17)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)

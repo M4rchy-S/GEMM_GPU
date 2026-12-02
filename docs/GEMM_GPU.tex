@@ -404,25 +404,103 @@ cuBLASDx ориентировано на сценарии, где вся зад�
 
 \section{Benchmark Setup}
 
-N {256, 512, 1024, 2048}
+\begin{table}[htbp]
+  \centering
+  \caption{Конфигурация аппаратного и программного обеспечения}
+  \label{tab:hw-sw-config}
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Параметр} & \textbf{Значение} \\
+    \midrule
+    CPU & Intel Core i7-9850H \\
+    GPU & NVIDIA Quadro T1000 \\
+    NVIDIA Driver (\texttt{nvidia-smi}) & 621.40 \\
+    Компилятор NVCC & v13.5.47 \\
+    Компилятор MSVC & v19.52.37029 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-T {8, 16, 32}
+
+$$ N = \{256, 512, 1024, 2048\} $$
+
+$$ T =16 $$
+
 
 \section{Performance Metrics}
 
-Для каждого замера мы следующие метрики:
-1. Время работы
-2. Effective throughput (GFLOPS) $GFLOPS = (2 * N^3) / (time_ms * 10^6)$
-3. Hardware metrics
-- Kernel occupacy
-- Shared memory conflicts
-- Global memory throughput
+Для каждого замера мы следующие метрики:\\
+1. Время работы \\
+2. Effective throughput (GFLOPS) \refeq{form} \\
+3. Hardware metrics\\
+- Kernel occupacy\\
+- Shared memory conflicts\\
+- Global memory throughput\\
+
+\begin{equation}
+\label{form}
+ GFLOPS = \frac{2 * N^3}{time_(ms) * 10^6}
+\end{equation}
 
 % --------------------------------------------------------------
 \chapter{Results}
+
+Results
+
 \section{Thread-Level Baseline}
+
+\begin{table}[H]
+	\caption{Thread-level GEMM performance}
+	\label{tab:table-data1}
+	\centering
+	\begin{tabular}{ccc}
+		\toprule
+		N & Time (ms) & GFLOPS \\
+		\midrule
+		256 & 0.3701 & 90.66  \\
+		512 & 2.7053 & 99.22  \\
+		1024 & 13.8441 & 155.11  \\
+		2048 & 84.8043 & 202.58  \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
 \section{Block-Level Shared Memory}
+
+\begin{table}[H]
+	\caption{Block-Level with Shared Memory GEMM performance}
+	\label{tab:table-data2}
+	\centering
+	\begin{tabular}{ccc}
+		\toprule
+		N & Time (ms) & GFLOPS \\
+		\midrule
+		256 & 0.2022 & 165.97  \\
+		512 & 1.6477 & 162.91 \\
+		1024 & 6.6174 & 324.51  \\
+		2048 & 53.2910 & 322.37  \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
 \section{cuBLAS Method}
+
+\begin{table}[H]
+	\caption{cuBLASS GEMM performance}
+	\label{tab:table-data3}
+	\centering
+	\begin{tabular}{ccc}
+		\toprule
+		N & Time (ms) & GFLOPS \\
+		\midrule
+		256 & 0.0729 & 460.02 \\
+		512 & 0.3444 & 779.49  \\
+		1024 & 1.5252 & 1408.02  \\
+		2048 & 12.2277 & 1404.99 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
 \section{Performance comparison}
 
 % --------------------------------------------------------------
