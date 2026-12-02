@@ -146,6 +146,14 @@ void matmul_cpu(
 	}
 }
 
+// ============================================================
+// GFLOPS calculation function
+// ============================================================
+
+double ms_to_gflops(const float time_ms, const int n_size) {
+	return (2.0f * n_size * n_size * n_size) / (time_ms * 1000000.0f);
+}
+
 
 // ============================================================
 // Result validation
@@ -338,12 +346,15 @@ int main() {
 
 		std::cout << "matmul_thread:\n";
 		std::cout << "  Average time: " << time_thread << " ms\n";
+		std::cout << "  GFLOPS: " <<  ms_to_gflops(time_thread, n) << " \n";
 
 		std::cout << "matmul_shared:\n";
 		std::cout << "  Average time: " << time_shared << " ms\n";
+		std::cout << "  GFLOPS: " <<  ms_to_gflops(time_shared, n) << " \n";
 
 		std::cout << "matmul_cublas:\n";
 		std::cout << "  Average time: " << time_cublas << " ms\n";
+		std::cout << "  GFLOPS: " <<  ms_to_gflops(time_cublas, n) << " \n";
 
 		std::cout << "Speedup vs thread: " << time_thread / time_cublas << "x\n";
 
